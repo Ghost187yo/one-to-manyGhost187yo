@@ -1,0 +1,74 @@
+# Run One-to-Many Distribution
+
+    run_news_app()
+
+    print("Execution Successful")
+
+except Exception as e:
+
+    # ALERT: Send immediate error log to Admin
+
+    send_failure_alert(
+
+        subject="CRITICAL: One-to-Many App Failed",
+
+        body=f"Error at 9:00 AM: {str(e)}\nCheck Execution Logs for Code 481-T."
+
+    )
+
+```
+
+Setup:
+
+1. Paste this into your platform's code editor.
+
+2. Ensure your email/phone is set as the `admin_target`.
+
+3. Test by manually triggering a failure.
+---
+
+Implementation Code (Slack Webhook Method)
+
+```
+
+import json
+
+import urllib.request
+
+def send_failure_alert(subject, body):
+
+    # REPLACE with your actual Slack Webhook URL
+
+    webhook_url = "YOUR_SLACK_WEBHOOK_URL_HERE"
+
+    payload = {
+
+        "text": f"🚨 *{subject}*\n{body}"
+
+    }
+
+    
+
+    data = json.dumps(payload).encode("utf-8")
+
+    req = urllib.request.Request(webhook_url, data=data, 
+
+                                 headers={'Content-Type': 'application/json'})
+
+    
+
+    with urllib.request.urlopen(req) as response:
+
+        return response.read()
+
+# Update your main block to include the function call:
+
+try:
+
+    run_news_app()
+
+except Exception as e:
+
+    send_failure_alert("9 AM Failure Report", f"Specific Error: {str(e)}")
+
+```
