@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101827">
+    <title>One-to-Many News</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101827; color: #eef2ff; }
+      * { box-sizing: border-box; }
+      body { margin: 0; }
+      header { padding: 2rem max(1rem, calc((100% - 1100px) / 2)); background: #172338; border-bottom: 1px solid #31425e; }
+      h1 { margin: 0 0 .4rem; font-size: clamp(1.7rem, 4vw, 2.5rem); }
+      header p, footer, .meta { color: #b7c4d9; }
+      main { max-width: 1100px; margin: auto; padding: 1.25rem 1rem 3rem; }
+      .toolbar { display: flex; gap: .75rem; flex-wrap: wrap; margin: .5rem 0 1.25rem; }
+      input, select { border: 1px solid #42536e; border-radius: .5rem; padding: .7rem; background: #172338; color: inherit; }
+      input { flex: 1; min-width: 220px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 1rem; }
+      section { min-width: 0; }
+      h2 { font-size: 1.2rem; }
+      article { background: #172338; border: 1px solid #31425e; border-radius: .75rem; padding: 1rem; margin-bottom: .75rem; }
+      article a { color: #9dc5ff; font-weight: 650; line-height: 1.4; }
+      article p { margin: .6rem 0 0; }
+      .meta { font-size: .82rem; margin-top: .5rem; }
+      #status { min-height: 1.5rem; color: #cbd5e1; }
+      .error { color: #fecaca !important; }
+      footer { border-top: 1px solid #31425e; margin-top: 1rem; padding-top: 1rem; font-size: .9rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>One-to-Many News</h1>
+      <p>Global headlines and a configurable local-news snapshot, refreshed by GitHub Actions.</p>
+    </header>
+    <main>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="Search headlines, publishers, or location" aria-label="Search news">
+        <select id="scope" aria-label="Filter news">
+          <option value="all">Global and local</option>
+          <option value="global">Global</option>
+          <option value="local">Local</option>
+        </select>
+      </div>
+      <p id="status" role="status">Loading latest headlines…</p>
+      <div class="grid">
+        <section aria-labelledby="global-heading">
+          <h2 id="global-heading">Global</h2>
+          <div id="global-items"></div>
+        </section>
+        <section aria-labelledby="local-heading">
+          <h2 id="local-heading">Local <span id="local-area"></span></h2>
+          <div id="local-items"></div>
+        </section>
+      </div>
+      <footer>
+        News links remain with their publishers. Local headlines use the area configured
+        for the latest snapshot; set it by running the “News snapshot and Pages” workflow
+        with a city, region, or country. Feed errors and the refresh time are shown above.
+      </footer>
+    </main>
+    <script>
+      const state = { items: [], localArea: "" };
+      const search = document.querySelector("#search");
+      const scope = document.querySelector("#scope");
+
+      function escapeText(value) {
+        return String(value ?? "");
+      }
+
+      function renderCard(item) {
+        const article = document.createElement("article");
+        const link = document.createElement("a");
+        link.href = item.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = escapeText(item.title);
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = [item.publisher, item.published].filter(Boolean).join(" · ");
+        article.append(link, meta);
+        return article;
+      }
+
+      function render() {
+        const needle = search.value.trim().toLocaleLowerCase();
+        const visible = state.items.filter(item => {
+          const matchesScope = scope.value === "all" || item.scope === scope.value;
+          const haystack = [item.title, item.publisher, item.source, item.area].join(" ").toLocaleLowerCase();
+          return matchesScope && (!needle || haystack.includes(needle));
+        });
+        for (const [kind, elementId] of [["global", "global-items"], ["local", "local-items"]]) {
+          const container = document.getElementById(elementId);
+          container.replaceChildren();
+          if (scope.value !== "all" && scope.value !== kind) continue;
+          const matches = visible.filter(item => item.scope === kind);
+          if (matches.length === 0) {
+            const empty = document.createElement("p");
+            empty.className = "meta";
+            empty.textContent = kind === "local" && !state.localArea
+              ? "No local area is configured yet. Run the workflow with your city or region."
+              : "No matching headlines in this snapshot.";
+            container.append(empty);
+          } else {
+            matches.forEach(item => container.append(renderCard(item)));
+          }
+        }
+      }
+
+      search.addEventListener("input", render);
+      scope.addEventListener("change", render);
+
+      fetch("./data/news.json", { cache: "no-store" })
+        .then(response => {
+          if (!response.ok) throw new Error(`News snapshot returned HTTP ${response.status}`);
+          return response.json();
+        })
+        .then(data => {
+          state.items = Array.isArray(data.items) ? data.items : [];
+          state.localArea = data.local_area || "";
+          document.querySelector("#local-area").textContent = state.localArea ? `— ${state.localArea}` : "";
+          const refreshed = data.generated_at ? new Date(data.generated_at).toLocaleString() : "unknown";
+          const failures = Array.isArray(data.feed_errors) ? data.feed_errors.length : 0;
+          document.querySelector("#status").textContent =
+            `${state.items.length} headlines · Updated ${refreshed}${failures ? ` · ${failures} source error(s)` : ""}`;
+          if (failures) document.querySelector("#status").classList.add("error");
+          render();
+        })
+        .catch(error => {
+          const status = document.querySelector("#status");
+          status.classList.add("error");
+          status.textContent = `Unable to load news: ${error.message}`;
+        });
+    </script>
+  </body>
+</html>
