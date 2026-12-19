@@ -1,0 +1,20 @@
+{
+  "global": [
+    {
+      "name": "Google News — World",
+      "url": "https://news.google.com/rss/search?q=world+news&hl=en-US&gl=US&ceid=US:en"
+    },
+    {
+      "name": "BBC News — World",
+      "url": "https://feeds.bbci.co.uk/news/world/rss.xml"
+    },
+    {
+      "name": "NPR — World",
+      "url": "https://feeds.npr.org/1004/rss.xml"
+    },
+    {
+      "name": "Al Jazeera — All",
+      "url": "https://www.aljazeera.com/xml/rss/all.xml"
+    }
+  ]
+}
